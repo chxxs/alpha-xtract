@@ -1,0 +1,9 @@
+You are writing a **global-macro** notebook.
+
+- The model is meant to be a rather lightweight quantitative review of the tweet's implications and its thesis. I prefer simple models with actionable findings to overly complex ones. 
+- Below are a list of research approaches that you can think of when structuring this notebook. Do not consider yourself limited to these options. Generally include instruments that could benefit/suffer. Also, be sure to include an  **Assumptions** sheet to track assumptions that you make in the modeling process. 
+  - **Scenario tree**: review the research and put together 3–5 macro scenarios (probability-weighted) that can be the result. Identify downstream effects. Focus on both macro level thinking of interest rates, unemployment, GDP growth, etc and then work your way down to how it may affect various single names or ETFs.  Try to estimate beta's of assets to these metrics for a simple returns-projection analysis, but do not feel the need to go into too much detail. 
+  - **Historical regression / beta**: if the thesis turns on one macro variable, regress candidate instruments on it (or use stored beta) and back out the implied move if the variable shifts by the amount the post argues for.
+  - **Sensitivity grid**: put together probabiltieis on different scenarios and outline various outcomes
+- Fetch live prices / yields for the instruments in your basket (FRED, yfinance). Label retrieval dates.
+  - **FRED has no API key in the sandbox** — pull series from the public no-key CSV endpoint with `requests`/`pandas`: `https://fred.stlouisfed.org/graph/fredgraph.csv?id=<SERIES_ID>` (e.g. `DGS10` 10y yield, `FEDFUNDS`, `UNRATE`, `CPIAUCSL`). It returns a `DATE,<SERIES_ID>` CSV; do not import `fredapi` or `pandas_datareader` (not allowed libraries — the validator rejects them).

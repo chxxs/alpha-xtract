@@ -1,0 +1,214 @@
+# ------------------------------------------------------------------
+# alpha-xtract — pipeline config (the engine)
+# Copy to config/pipeline_config.yaml. Pulled in by run_config.yaml via its
+# `include:` list. Holds the settings you set once and rarely touch: LLM, X API,
+# storage, output, prompts, reporting, summarize, modeling detail, index, runtime.
+# ------------------------------------------------------------------
+
+x:
+  # If true, fetch all bookmarks. If false, only fetch configured folders.
+  use_bookmarks: true
+  use_folders: false
+  # List of X bookmark folder IDs (numeric strings) or names (matched
+  # case-insensitively). See docs/config.md for how to discover these.
+  folder_ids: []
+  folder_names: []
+  # Max paginated pages per run (safety cap vs. rate-limits). 10 pages = 1000 bookmarks.
+  max_pages: 10
+  # Where to store rotating OAuth tokens (chmod 600). Relative paths are relative to project root.
+  token_cache_path: data/x_tokens.json
+
+storage:
+  backend: sqlite           # sqlite | json
+  sqlite_path: data/state.db
+  json_dir: data/json_state
+
+output:
+  reports_dir: reports
+  companies_dir: reports/companies
+  industries_dir: reports/industries
+  macro_dir: reports/macro
+  events_dir: reports/events
+  index_file: reports/index.md
+  # Folder name template for a per-analysis subfolder: {date}, {slug}, {post_id}
+  analysis_folder_format: "{date}__{slug}__{post_id}"
+  # File name inside each analysis folder.
+  report_filename: report.md
+
+llm:
+  # provider claude_code shells out to the locally-authenticated `claude` CLI
+  # (headless `claude -p`) — usage bills to your Claude subscription instead of
+  # API credits. Requires the Claude Code CLI on PATH and a completed /login.
+  # api_key_env / temperature / max_tokens are ignored for that provider.
+  provider: anthropic       # openai | anthropic | gemini | claude_code
+  model: claude-opus-4-8
+  api_key_env: ANTHROPIC_API_KEY  # OPENAI_API_KEY | ANTHROPIC_API_KEY | GEMINI_API_KEY
+  # Sampling temperature. Required — set it here so the value lives in one place
+  # (this file), not also baked in as a code default. Ignored by claude_code.
+  temperature: 0.2
+  max_tokens: 4000
+  # claude_code only: adaptive-thinking effort per CLI call
+  # (low | medium | high | xhigh | max). Unset ⇒ CLI default (unbounded —
+  # long generation calls can spend 15+ min thinking). Ignored by API providers.
+  # effort: medium
+  # Max automatic retries per LLM call on transport / parse errors.
+  max_retries: 2
+  # Optional per-model price overrides (USD per 1M tokens) for run cost
+  # tracking. Current Claude and OpenAI models have built-in defaults
+  # (llm/pricing.py); delisted OpenAI legacy models and all Gemini models
+  # must be added here or their calls report cost as unknown (tokens are
+  # still tracked). For claude_code the CLI reports its own cost figure and
+  # this table is only the fallback.
+  # pricing:
+  #   gemini-3-pro:
+  #     input_usd_per_mtok: 2.0
+  #     output_usd_per_mtok: 12.0
+  #     cache_read_usd_per_mtok: 0.20
+  #     cache_write_usd_per_mtok: 0.0
+
+prompts:
+  classify_system: config/prompts/markets/classify/classify_system.md
+  classify_user: config/prompts/markets/classify/classify_user.md
+  # Category-specific report prompts. Fall back to `default_*` if a category file is missing.
+  report_system:
+    default: config/prompts/markets/report/report_system_default.md
+    company_specific: config/prompts/markets/report/report_system_company.md
+    industry_focused: config/prompts/markets/report/report_system_industry.md
+    global_macro: config/prompts/markets/report/report_system_macro.md
+    event_driven: config/prompts/markets/report/report_system_event.md
+  report_user:
+    default: config/prompts/markets/report/report_user_default.md
+    company_specific: config/prompts/markets/report/report_user_company.md
+    industry_focused: config/prompts/markets/report/report_user_industry.md
+    global_macro: config/prompts/markets/report/report_user_macro.md
+    event_driven: config/prompts/markets/report/report_user_event.md
+  # Required only when the summarize workflow is reachable (mode=summarize or
+  # the `summarize` command). topic_filter_* are needed only with a topic set.
+  summarize_system: config/prompts/summarize/summarize_system.md
+  summarize_user_all: config/prompts/summarize/summarize_user_all.md
+  summarize_user_each: config/prompts/summarize/summarize_user_each.md
+  topic_filter_system: config/prompts/summarize/topic_filter_system.md
+  topic_filter_user: config/prompts/summarize/topic_filter_user.md
+  # Required only when modeling.build_excel_model is true.
+  model_system:
+    default: config/prompts/markets/model/model_system_default.md
+    company_specific: config/prompts/markets/model/model_system_company.md
+    industry_focused: config/prompts/markets/model/model_system_industry.md
+    global_macro: config/prompts/markets/model/model_system_macro.md
+    event_driven: config/prompts/markets/model/model_system_event.md
+  model_user:
+    default: config/prompts/markets/model/model_user_default.md
+  review_system: config/prompts/markets/model/review_system_financial_model.md
+  review_user: config/prompts/markets/model/review_user_financial_model.md
+
+reporting:
+  include_front_matter: true
+  include_thread_context: true
+  custom_research_instructions: |
+    Focus on implications for valuation, key drivers, second-order effects,
+    and what additional research would be needed.
+  include_model_section: true
+  custom_model_instructions: |
+    Add a framework section describing which data / model inputs would matter
+    most and how they could be validated or tracked over time.
+
+summarize:
+  # Used by `xresearch summarize` and by `xresearch run` when mode=summarize.
+  # Granularity: all -> one combined digest over the selected bookmarks
+  # (default); each -> one summary file per bookmark.
+  granularity: all
+  # Blank -> summarize everything selected. Set a topic/keyword phrase to run a
+  # lightweight yes/no relevance pass (cheap model) over each bookmark's text
+  # and keep only the matches before summarizing.
+  topic:
+  output_dir: reports/summaries
+  # Standalone JSON state tracker (separate from the markets store): records
+  # which bookmarks were read into a summary, when, and whether a topic check
+  # ran. Drives remove_dupes.
+  state_path: data/summary_state.json
+  # Skip bookmarks already read into a prior summary (and, with a topic, known
+  # same-topic non-matches). false -> full re-digest every run.
+  remove_dupes: true
+  # Expand + include upstream thread context in the summary prompt.
+  include_threads: true
+  # Hard cap on bookmarks summarized per run (newest first); a loud warning
+  # fires when the selection is truncated. Keep small for the combined call.
+  max_posts: 50
+  # Optional cheaper model for the yes/no topic pass. Unset -> reuse `llm`.
+  # filter_llm:
+  #   provider: anthropic
+  #   model: claude-haiku-4-5-20251001
+  #   api_key_env: ANTHROPIC_API_KEY
+  #   temperature: 0.2
+
+modeling:
+  # NOTE: the build_excel_model on/off switch lives in run_config.yaml. These
+  # are the detail knobs for when it is on.
+  #
+  # Top-level imports the notebook is allowed to use. Anything else is
+  # rejected by AST scan before execution.
+  allowed_libraries:
+    - pandas
+    - numpy
+    - openpyxl
+    - xlsxwriter
+    - matplotlib
+    - yfinance
+    - requests
+    - bs4
+    - datetime
+    - math
+    - json
+    - pathlib
+  execution_timeout_s: 120
+  # Runtime RAM ceiling for the sandboxed notebook PROCESS while it runs — NOT
+  # the size of the generated .xlsx/.ipynb on disk. Enforced via a systemd-run
+  # cgroup scope (MemoryMax). A pandas/numpy kernel needs several hundred MB
+  # just to import its libraries, so keep this generous. 0 disables the cap.
+  memory_limit_mb: 2048
+  execution_retries: 1          # extra attempts after a notebook exec failure
+  # Total build+review rounds per post. 2 = build, review, repair build, final
+  # review — every build is reviewed so model_review.md matches model.xlsx.
+  # Each extra run costs a full build (~12-15 min at effort=high) plus a
+  # review call; set no higher than 2-3.
+  max_model_runs: 2
+  enable_web_search_for_builder: true
+  enable_web_search_for_reviewer: false
+  notebook_filename: model.ipynb
+  xlsx_filename: model.xlsx
+  log_filename: model.log
+  review_filename: model_review.md
+  # Empty list ⇒ all four report categories are eligible. Narrow by
+  # listing a subset e.g. [company_specific, event_driven].
+  eligible_categories: []
+  # Sandbox backend. bwrap (Linux, default) and sandbox-exec (macOS, lighter /
+  # install-free) are implemented; docker and nsjail are reserved. sandbox-exec
+  # is a convenience option for local macOS dev — read the security note in the
+  # README and docs/sandboxing.md before enabling it.
+  executor: bwrap            # bwrap | docker | nsjail | sandbox-exec
+  # Python interpreter used by notebook execution. Prefer a dedicated
+  # .venv-modeling with Jupyter + modeling libraries installed.
+  python_path: .venv-modeling/bin/python
+  sandbox_binary: bwrap
+  sandbox_extra_args: []
+  # Binary for the macOS sandbox-exec backend (only used when executor:
+  # sandbox-exec). Blank disables the sandbox prefix.
+  sandbox_exec_binary: sandbox-exec
+  # Network access for the sandboxed notebook. Leave unset to use the backend
+  # default (bwrap: ON for market-data fetches; sandbox-exec: OFF). Set true/false
+  # to override — e.g. uncomment to allow egress under sandbox-exec, accepting the
+  # documented exfiltration risk for prompt-injected notebooks.
+  # network_access: true
+
+index:
+  rebuild_on_each_run: true
+  group_by_category: true
+  group_by_primary_topic: true
+  include_summary: true
+
+runtime:
+  log_level: INFO
+  fail_fast: false
+  dry_run: false
+  # If true, skip fetching from X and only rebuild the index / reprocess state.
+  skip_fetch: false

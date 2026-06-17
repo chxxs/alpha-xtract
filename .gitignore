@@ -1,0 +1,60 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.token
+*.tokens
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+.venv-modeling/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+
+# Runtime state (do not commit user data)
+data/state.db
+data/state.db-journal
+data/state.db-wal
+data/state.db-shm
+data/json_state/
+data/x_tokens.json
+data/summary_state.json
+logs/
+
+# Local config (commit only the .example files)
+config/run_config.yaml
+config/pipeline_config.yaml
+# Legacy pre-split monolithic config — keep ignored so a mid-migration leftover
+# (it can hold private folder IDs / key-env names) is never accidentally committed.
+config/config.yaml
+
+# Generated reports (user choice; keep scaffolded .gitkeep dirs)
+reports/companies/*/
+reports/industries/*/
+reports/macro/*/
+reports/events/*/
+reports/summaries/*/
+reports/index.md
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db

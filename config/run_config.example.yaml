@@ -1,0 +1,46 @@
+# ------------------------------------------------------------------
+# alpha-xtract — run config (the per-run control panel)
+# Copy to config/run_config.yaml and edit as needed.
+#
+# This is the entry file: `--config config/run_config.yaml`. It pulls in the
+# rest of the settings (LLM, X API, output, prompts, modeling detail, etc.)
+# from the file(s) listed under `include:`.
+# ------------------------------------------------------------------
+
+include:
+  - pipeline_config.yaml
+
+# Which workflow `xresearch run` drives:
+#   markets   -> the per-post classify + report pipeline (default)
+#   summarize -> the lighter bookmark-digest workflow (see pipeline_config.yaml)
+# The explicit `xresearch summarize` command always runs the digest regardless.
+mode: markets
+
+project:
+  name: x-bookmarks-research
+
+media:
+  # When true, photo attachments on a bookmarked post are downloaded from X's
+  # public CDN (base64, in-memory only — never written to disk) and passed into
+  # the classifier and reporter LLM calls alongside the tweet text. Off by
+  # default. Videos and animated GIFs are never parsed — only noted as present.
+  analyze_images: false
+  # Hard cap on photos analyzed per post (X allows at most 4).
+  max_images_per_post: 4
+
+classification:
+  allowed_categories:
+    - company_specific
+    - industry_focused
+    - global_macro
+    - event_driven
+    - ignore
+  # Extra user guidance surfaced inside the classifier user-prompt (free text).
+  user_guidance:
+
+modeling:
+  # Master on/off switch for the Excel-model stage. When true AND the classifier
+  # flags needs_model=true, a sandboxed notebook builds a workbook beside the
+  # report. All the detail knobs (sandbox backend, timeouts, libraries, etc.)
+  # live in pipeline_config.yaml.
+  build_excel_model: false
